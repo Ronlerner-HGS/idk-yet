@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pretty PDF Notes — Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script type="module" src="https://mozilla.github.io/pdf.js/build/pdf.mjs"></script>
+    <style>
+        .sidebar { width: 260px; }
+        .card-btn { min-width: 220px; }
+        html, body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji"; }
+    </style>
+</head>
+<body class="bg-gradient-to-b from-slate-50 to-white text-slate-800 antialiased">
+    <div class="min-h-screen flex" x-data="app()">
+        <aside class="sidebar bg-white/80 backdrop-blur border-r border-slate-100 p-6 flex flex-col sticky top-0 self-start h-screen">
+            <div class="flex items-center gap-3 mb-8">
+                <div class="w-10 h-10 bg-violet-600 rounded-lg shadow-sm flex items-center justify-center text-white font-bold">L</div>
+                <div class="text-lg font-semibold tracking-tight">turbo ai</div>
+            </div>
+            <nav class="flex-1 space-y-1 text-sm">
+                <button @click="view = 'dashboard'" :class="view==='dashboard' ? 'bg-violet-50 text-violet-700' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-left px-3 py-2 rounded-md transition">Dashboard</button>
+                <button @click="view = 'settings'" :class="view==='settings' ? 'bg-violet-50 text-violet-700' : 'text-slate-600 hover:bg-slate-50'" class="w-full text-left px-3 py-2 rounded-md transition">Settings</button>
+            </nav>
+            <div class="mt-6 flex items-center gap-3 p-3 rounded-lg border border-slate-100">
+                <img src="" alt="avatar" class="w-10 h-10 rounded-full bg-slate-200" />
+                <div>
+                    <div class="text-sm font-medium">Ron Lerner</div>
+                    <div class="text-xs text-slate-500">Free plan</div>
+                </div>
+            </div>
+        </aside>
+
+        <main class="flex-1">
+            <div class="border-b border-slate-100 bg-white/60 backdrop-blur supports-[backdrop-filter]:bg-white/50">
+                <div class="max-w-7xl mx-auto px-6 py-6 flex items-start justify-between">
+                    <div>
+                        <h1 class="text-3xl font-semibold tracking-tight">Dashboard</h1>
+                        <p class="text-slate-500">Create new notes</p>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <button @click="openSettings = !openSettings" class="px-3 py-2 border border-slate-200 rounded-md">Settings</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="max-w-7xl mx-auto px-6 py-8">
+                <section class="mb-8">
+                    <div class="flex gap-4 flex-wrap">
+                        <button @click="newDocument()" class="card-btn bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition p-4 flex items-center gap-3">
+                            <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center text-violet-600 text-xl">📄</div>
+                            <div>
+                                <div class="font-medium">Blank document</div>
+                                <div class="text-sm text-slate-500">Start from scratch</div>
+                            </div>
+                        </button>
+                        <label class="cursor-pointer card-btn bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition p-4 flex items-center gap-3">
+                            <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center text-violet-600 text-xl">🎤</div>
+                            <div>
+                                <div class="font-medium">Record or upload audio</div>
+                                <div class="text-sm text-slate-500">Upload an audio file</div>
+                            </div>
+                            <input type="file" accept="audio/*" class="hidden" @change="handleAudio" />
+                        </label>
+                        <label class="cursor-pointer card-btn bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition p-4 flex items-center gap-3">
+                            <div class="w-12 h-12 bg-violet-50 rounded-lg flex items-center justify-center text-violet-600 text-xl">📁</div>
+                            <div>
+                                <div class="font-medium">Document upload</div>
+                                <div class="text-sm text-slate-500">Any PDF, DOC, PPT, etc</div>
+                            </div>
+                            <input type="file" class="hidden" @change="handleFile" />
+                        </label>
+                        <button @click="handleYouTubePrompt()" class="card-btn bg-white rounded-xl border border-slate-100 shadow-sm hover:shadow-md hover:-translate-y-0.5 transition p-4 flex items-center gap-3">
+                            <div class="w-12 h-12 bg-rose-50 rounded-lg flex items-center justify-center text-rose-600 text-xl">▶️</div>
+                            <div>
+                                <div class="font-medium">YouTube video</div>
+                                <div class="text-sm text-slate-500">Paste a YouTube link</div>
+                            </div>
+                        </button>
+                    </div>
+                    <!-- New document editor modal-ish area -->
+                    <div x-show="newDocVisible" class="mt-4 bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                        <div class="flex items-center justify-between mb-3">
+                            <div class="text-lg font-semibold">New Document</div>
+                            <button @click="newDocVisible=false" class="text-sm text-slate-500">Close</button>
+                        </div>
+                        <input x-model="newDocTitle" placeholder="Title" class="w-full border border-slate-200 px-3 py-2 rounded-md mb-3" />
+                        <textarea x-model="newDocContent" rows="6" placeholder="Write notes..." class="w-full border border-slate-200 px-3 py-2 rounded-md mb-3"></textarea>
+                        <div class="flex justify-end">
+                            <button @click="saveNewDoc()" class="px-4 py-2 bg-violet-600 text-white rounded-md">Save</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <div class="lg:col-span-2">
+                        <div class="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                            <div class="flex items-center justify-between mb-4">
+                                <div class="flex gap-2">
+                                    <button @click="tab='my'" :class="tab==='my' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'" class="px-3 py-1 rounded-md text-sm transition">My Notes</button>
+                                    <button @click="tab='shared'" :class="tab==='shared' ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'" class="px-3 py-1 rounded-md text-sm transition">Shared with Me</button>
+                                </div>
+                                <button class="px-3 py-1 border border-slate-200 rounded-md text-sm hover:bg-slate-50">New Folder</button>
+                            </div>
+
+                            <template x-for="note in notesList" :key="note.id">
+                                <div class="group flex items-center justify-between p-4 bg-slate-50 hover:bg-slate-100 rounded-lg mb-3 transition">
+                                    <div class="flex items-center gap-4">
+                                        <div class="w-12 h-12 bg-violet-600 text-white rounded-lg flex items-center justify-center text-sm font-semibold">DOC</div>
+                                        <div>
+                                            <div class="font-medium" x-text="note.title"></div>
+                                            <div class="text-sm text-slate-500" x-text="note.subtitle"></div>
+                                        </div>
+                                    </div>
+                                    <button class="text-slate-400 hover:text-slate-600 rounded-md px-2 py-1 transition">⋮</button>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+
+                    <div>
+                        <div class="bg-white p-4 rounded-xl border border-slate-100 shadow-sm mb-6">
+                            <h3 class="font-semibold mb-3">Generate Notes</h3>
+                            <div class="mb-3">
+                                <input type="file" @change="handleFile" class="w-full text-sm file:mr-3 file:px-3 file:py-2 file:rounded-md file:border-0 file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200" />
+                            </div>
+                            <div class="mb-3">
+                                <select x-model="selectedModel" class="w-full border border-slate-200 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300">
+                                    <option value="gpt-4o">gpt-4o</option>
+                                    <option value="gpt-4o-mini">gpt-4o-mini</option>
+                                    <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+                                </select>
+                            </div>
+                            <div class="flex gap-2">
+                                <button @click="generateNotes" :disabled="!pdfFile" :class="(!pdfFile) ? 'opacity-50 cursor-not-allowed' : ''" class="flex-1 bg-violet-600 text-white px-3 py-2 rounded-md shadow-sm hover:bg-violet-700 active:bg-violet-800 transition">Generate</button>
+                                <button @click="clearNotes" class="px-3 py-2 border border-slate-200 rounded-md hover:bg-slate-50">Clear</button>
+                            </div>
+                            <div x-show="loading" class="mt-3 text-sm text-slate-500">Processing PDF and calling OpenRouter...</div>
+                        </div>
+
+                        <div class="bg-white p-4 rounded-xl border border-slate-100 shadow-sm">
+                            <h3 class="font-semibold mb-2">Todo — implement features</h3>
+                            <form @submit.prevent="addTodo">
+                                <div class="flex gap-2 mb-3">
+                                    <input x-model="newTodo" placeholder="Add todo" class="flex-1 border border-slate-200 px-3 py-2 rounded-md focus:outline-none focus:ring-2 focus:ring-violet-200 focus:border-violet-300" />
+                                    <button class="px-3 py-2 bg-violet-600 text-white rounded-md shadow-sm hover:bg-violet-700 active:bg-violet-800 transition">Add</button>
+                                </div>
+                            </form>
+                            <ul>
+                                <template x-for="(t,i) in todos" :key="t.id">
+                                    <li class="flex items-center justify-between py-2">
+                                        <div class="flex items-center gap-2">
+                                            <input type="checkbox" x-model="t.done" @change="saveTodos" class="accent-violet-600" />
+                                            <div :class="{'line-through text-slate-400': t.done}" x-text="t.text"></div>
+                                        </div>
+                                        <button @click="removeTodo(i)" class="text-sm text-rose-600 hover:text-rose-700">Remove</button>
+                                    </li>
+                                </template>
+                            </ul>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="mt-6">
+                    <div id="notes-container" class="prose lg:prose-xl max-w-none bg-white p-6 rounded-xl border border-slate-100 shadow-sm" x-show="notes">
+                        <div x-html="notes"></div>
+                    </div>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function app() {
+            return {
+            view: 'dashboard',
+                tab: 'my',
+                openSettings: false,
+                pdfFile: null,
+                loading: false,
+                notes: null,
+                notesList: [
+                    { id: 1, title: 'Upgrade plan to access notes! ✨', subtitle: 'Last opened 4 months ago' },
+                    { id: 2, title: 'Methods for Separating Mixtures', subtitle: 'Last opened 5 months ago' },
+                    { id: 3, title: 'Upgrade plan to access notes! ✨', subtitle: 'Last opened 6 months ago' }
+                ],
+                selectedModel: 'gpt-4o',
+                todos: JSON.parse(localStorage.getItem('todos') || '[]') || [
+                    { id: 1, text: 'PDF -> text extraction & summary (done)', done: true },
+                    { id: 2, text: 'Audio transcription & summary', done: false },
+                    { id: 3, text: 'YouTube transcription & summary', done: false },
+                    { id: 4, text: 'Folders & sharing', done: false },
+                    { id: 5, text: 'Upgrade/payment flow', done: false }
+                ],
+                newTodo: '',
+                // Blank document editor
+                newDocVisible: false,
+                newDocTitle: '',
+                newDocContent: '',
+                handleFile(event) {
+                    const f = event.target.files ? event.target.files[0] : null;
+                    if (f) this.pdfFile = f;
+                },
+                newDocument() {
+                    this.newDocVisible = true;
+                    this.newDocTitle = '';
+                    this.newDocContent = '';
+                },
+                saveNewDoc() {
+                    if (!this.newDocTitle.trim() && !this.newDocContent.trim()) return;
+                    const id = Date.now();
+                    this.notesList.unshift({ id, title: this.newDocTitle || 'Untitled', subtitle: 'Just now' });
+                    this.notes = `# ${escapeHtml(this.newDocTitle || 'Untitled')}\n\n${escapeHtml(this.newDocContent)}`;
+                    this.newDocVisible = false;
+                },
+                handleAudio(event) {
+                    const f = event.target.files ? event.target.files[0] : null;
+                    if (!f) return;
+                    this.loading = true;
+                    const fd = new FormData();
+                    fd.append('file', f, f.name);
+
+                    fetch('/api/transcribe', { method: 'POST', body: fd })
+                        .then(r => r.json())
+                        .then(data => {
+                            // Try a few shapes
+                            const text = data.text || data.transcript || (data.data && data.data.text) || JSON.stringify(data);
+                            this.notes = `<h2>Transcription</h2><pre>${escapeHtml(text)}</pre>`;
+                        }).catch(err => {
+                            console.error(err);
+                            this.notes = '<p class="text-red-500">Transcription failed.</p>';
+                        }).finally(() => this.loading = false);
+                },
+
+                async handleYouTubePrompt() {
+                    const url = prompt('Paste YouTube URL');
+                    if (!url) return;
+                    this.loading = true;
+                    try {
+                        const r = await fetch('/api/youtube?url=' + encodeURIComponent(url));
+                        const body = await r.json();
+                        if (body && body.text) {
+                            // auto-send to chat endpoint to summarize
+                            await this.callChatForText(body.text, 'Summarize the YouTube transcript into pretty notes with headings.');
+                        } else {
+                            this.notes = '<p class="text-red-500">No transcript available for that video.</p>';
+                        }
+                    } catch (err) {
+                        console.error(err);
+                        this.notes = '<p class="text-red-500">Failed to fetch YouTube transcript.</p>';
+                    } finally { this.loading = false }
+                },
+                clearNotes() {
+                    this.notes = null;
+                },
+                addTodo() {
+                    if (!this.newTodo.trim()) return;
+                    this.todos.push({ id: Date.now(), text: this.newTodo.trim(), done: false });
+                    this.newTodo = '';
+                    this.saveTodos();
+                },
+                removeTodo(i) {
+                    this.todos.splice(i,1);
+                    this.saveTodos();
+                },
+                saveTodos() {
+                    localStorage.setItem('todos', JSON.stringify(this.todos));
+                },
+                async generateNotes() {
+                    if (!this.pdfFile) return alert('Please choose a PDF file first.');
+                    this.loading = true;
+                    this.notes = null;
+
+                    try {
+                        const fileReader = new FileReader();
+                        fileReader.onload = async () => {
+                            const typedarray = new Uint8Array(fileReader.result);
+                            const { pdfjsLib } = globalThis;
+                            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://mozilla.github.io/pdf.js/build/pdf.worker.mjs';
+                            const pdf = await pdfjsLib.getDocument({ data: typedarray }).promise;
+                            let textContent = '';
+
+                            for (let i = 1; i <= pdf.numPages; i++) {
+                                const page = await pdf.getPage(i);
+                                const text = await page.getTextContent();
+                                textContent += text.items.map(item => item.str).join(' ');
+                            }
+
+                            await this.callChatForText(textContent, 'Summarize the document into pretty notes with headings and bullet points.');
+                        };
+                        fileReader.readAsArrayBuffer(this.pdfFile);
+                    } catch (err) {
+                        console.error(err);
+                        this.notes = '<p class="text-red-500">Error processing file.</p>';
+                        this.loading = false;
+                    }
+                },
+
+                async callChatForText(text, systemPrompt = 'Summarize into readable notes') {
+                    try {
+                        this.loading = true;
+                        const payload = {
+                            model: this.selectedModel,
+                            messages: [
+                                { role: 'system', content: systemPrompt },
+                                { role: 'user', content: text }
+                            ],
+                            max_tokens: 900
+                        };
+
+                        const r = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                        const body = await r.json();
+
+                        let content = '';
+                        if (body.choices && body.choices.length) {
+                            const ch = body.choices[0];
+                            content = (ch.message && ch.message.content) || ch.text || '';
+                        } else if (body.output && body.output[0] && body.output[0].content) {
+                            content = body.output[0].content[0].text || '';
+                        } else if (body.result) {
+                            content = body.result;
+                        } else if (body.text) {
+                            content = body.text;
+                        }
+
+                        this.notes = content || '<p class="text-slate-500">No content returned from the model.</p>';
+                    } catch (err) {
+                        console.error(err);
+                        this.notes = '<p class="text-red-500">Chat request failed. See console.</p>';
+                    } finally { this.loading = false }
+                }
+            }
+        }
+    </script>
+    <script>
+        // small helper to escape HTML when injecting plain transcription text
+        function escapeHtml(unsafe) {
+            return unsafe
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+    </script>
+</body>
+</html>
